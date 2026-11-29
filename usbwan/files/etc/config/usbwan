@@ -1,0 +1,8 @@
+config usbwan 'main'
+	# off | backup | primary
+	option mode 'backup'
+	# hosts pinged through the wired WAN to decide whether it has internet
+	option hosts '1.1.1.1 8.8.8.8 9.9.9.9'
+	option interval '10'
+	option fail_count '3'
+	option ok_count '3'

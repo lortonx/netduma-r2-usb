@@ -1,0 +1,19 @@
+#!/bin/sh
+# Bind the usbwan interface to whichever USB tethering netdev appears.
+
+[ "$ACTION" = "add" ] || exit 0
+[ "$(uci -q get usbwan.main.mode)" = "off" ] && exit 0
+
+drv="$(basename "$(readlink -f /sys/class/net/$INTERFACE/device/driver)" 2>/dev/null)"
+case "$drv" in
+	rndis_host|cdc_ether|cdc_ncm|cdc_eem|huawei_cdc_ncm|ipheth|cdc_mbim) ;;
+	*) exit 0 ;;
+esac
+
+if [ "$(uci -q get network.usbwan.ifname)" != "$INTERFACE" ]; then
+	uci set network.usbwan.ifname="$INTERFACE"
+	uci commit network
+	ubus call network reload
+fi
+logger -t usbwan "USB modem $INTERFACE ($drv) attached"
+ifup usbwan

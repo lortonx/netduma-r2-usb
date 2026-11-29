@@ -1,0 +1,22 @@
+# firmware dumps / extracted vendor files / secrets never go into git
+mtd/
+*.mtd
+mtd*.bin
+*rootfs*/
+ubi/
+*.squashfs
+*.ubi
+*.ubifs
+*_dump*
+dump/
+private/
+*.7z
+*.7z.*
+*.zip
+id_*
+*.pem
+*.key
+*.crt
+known_hosts*
+shadow
+work/

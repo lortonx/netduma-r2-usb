@@ -1,0 +1,2 @@
+043fba2a2a64c6e459a632fb3a5eed3bf4c3dceee40cf6fc70d2978b57673627  r2-usb-kernel-4M.bin
+8b02a624fbcc34e07b5467a5faacfab0a212321f6effcee2c9e34a352f5ed6c3  r2-usb-uImage.bin

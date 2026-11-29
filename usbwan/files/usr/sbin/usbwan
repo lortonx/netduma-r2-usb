@@ -1,0 +1,103 @@
+#!/bin/sh
+# USB tethering WAN control: usbwan off|backup|primary|status|setup
+
+METRIC_WAN=10
+METRIC_ACTIVE=5
+METRIC_STANDBY=100
+
+wan_zone() {
+	local i=0
+	while uci -q get firewall.@zone[$i] >/dev/null; do
+		[ "$(uci -q get firewall.@zone[$i].name)" = "wan" ] && { echo "@zone[$i]"; return; }
+		i=$((i + 1))
+	done
+}
+
+setup() {
+	local changed=0 zone
+
+	if [ "$(uci -q get network.usbwan)" != "interface" ]; then
+		uci set network.usbwan=interface
+		uci set network.usbwan.ifname='usb0'
+		uci set network.usbwan.proto='dhcp'
+		uci set network.usbwan.ipv6='0'
+		uci set network.usbwan.peerdns='1'
+		uci set network.usbwan.metric="$METRIC_STANDBY"
+		changed=1
+	fi
+	if [ "$(uci -q get network.wan.metric)" != "$METRIC_WAN" ]; then
+		uci set network.wan.metric="$METRIC_WAN"
+		changed=1
+	fi
+	[ $changed = 1 ] && uci commit network
+
+	zone="$(wan_zone)"
+	if [ -n "$zone" ] && ! uci -q get firewall.$zone.network | grep -qw usbwan; then
+		uci add_list firewall.$zone.network='usbwan'
+		uci commit firewall
+		changed=2
+	fi
+
+	case $changed in
+		1) ubus call network reload ;;
+		2) ubus call network reload; /etc/init.d/firewall reload >/dev/null 2>&1 ;;
+	esac
+	return 0
+}
+
+set_metric() {
+	[ "$(uci -q get network.usbwan.metric)" = "$1" ] && return 0
+	uci set network.usbwan.metric="$1"
+	uci commit network
+	ubus call network reload
+}
+
+status() {
+	local mode st dev ip gw metric
+	mode="$(uci -q get usbwan.main.mode)"
+	st="$(ubus call network.interface.usbwan status 2>/dev/null)"
+	dev="$(echo "$st" | jsonfilter -e '@.l3_device' 2>/dev/null)"
+	ip="$(echo "$st" | jsonfilter -e '@["ipv4-address"][0].address' 2>/dev/null)"
+	gw="$(echo "$st" | jsonfilter -e '@.route[@.target="0.0.0.0"].nexthop' 2>/dev/null)"
+	metric="$(uci -q get network.usbwan.metric)"
+	echo "mode:    $mode"
+	echo "usbwan:  $([ "$(echo "$st" | jsonfilter -e '@.up' 2>/dev/null)" = true ] && echo up || echo down) dev=${dev:-none} ip=${ip:--} gw=${gw:--} metric=$metric ($([ "$metric" = "$METRIC_STANDBY" ] && echo standby || echo active))"
+	echo "wan:     $(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.up' 2>/dev/null | sed 's/true/up/;s/false/down/') metric=$(uci -q get network.wan.metric)"
+	echo "routes:"
+	ip route show default | sed 's/^/  /'
+}
+
+set_mode() {
+	uci set usbwan.main.mode="$1"
+	uci commit usbwan
+	setup
+	case "$1" in
+		off)
+			uci set network.usbwan.auto='0'
+			uci commit network
+			ubus call network reload
+			ifdown usbwan
+			;;
+		primary)
+			uci set network.usbwan.auto='1'
+			uci commit network
+			set_metric $METRIC_ACTIVE
+			ifup usbwan
+			;;
+		backup)
+			uci set network.usbwan.auto='1'
+			uci commit network
+			set_metric $METRIC_STANDBY
+			ifup usbwan
+			;;
+	esac
+	/etc/init.d/usbwan restart
+	logger -t usbwan "mode set to $1"
+}
+
+case "$1" in
+	off|backup|primary) set_mode "$1"; status ;;
+	status|"") status ;;
+	setup) setup ;;
+	*) echo "usage: usbwan off|backup|primary|status"; exit 1 ;;
+esac
