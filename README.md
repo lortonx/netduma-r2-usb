@@ -9,6 +9,12 @@ a backup or primary WAN. The stock DumaOS rootfs is kept as is; only the
 телефон / USB-модем как резервный или основной WAN. Rootfs DumaOS не трогается,
 меняется только раздел `kernel`.
 
+## Hardware
+
+![Netduma R2 board internals (MT7621)](docs/images/netduma-r2-board-internals.jpg)
+
+Opened Netduma R2 case: main PCB, antenna pigtails, and wires to an external board.
+
 ## Почему нужно новое ядро
 
 Разбор стоковой прошивки:
